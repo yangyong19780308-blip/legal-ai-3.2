@@ -5230,11 +5230,42 @@ function elemExecCauseFromText(text) {
   const narrative = source.match(/([\u4e00-\u9fa5、]{2,30}纠纷)(?:一案|案件)/);
   return narrative ? narrative[1] : '';
 }
+const ELEM_EXEC_REQUEST_TYPES = /^(强制执行|执行异议|执行复议|执行监督|执行担保|参与分配|确认优先购买权|暂时解除乘坐飞机、高铁限制措施|不予执行仲裁裁决、调解书或公证债权文书)$/;
+function elemExecSanitizeCause(value, caseType) {
+  const cause = String(value || '').trim();
+  if (!cause) return '';
+  if (ELEM_EXEC_REQUEST_TYPES.test(cause)) return '';
+  if (caseType && elemNormKey(cause) === elemNormKey(caseType) && ELEM_EXEC_REQUEST_TYPES.test(String(caseType || '').trim())) return '';
+  return cause;
+}
 
+const ELEM_EXEC_DATE_TOKEN = '((?:19|20)\\d{2}\\s*(?:年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|[-\\/.]\\s*\\d{1,2}\\s*[-\\/.]\\s*\\d{1,2})|[〇零一二三四五六七八九]{4}\\s*年\\s*[〇零一二三四五六七八九十]{1,3}\\s*月\\s*[〇零一二三四五六七八九十]{1,3}\\s*日)';
+function elemExecChineseNumber(raw) {
+  const s = String(raw || '');
+  if (!s) return '';
+  if (!/[十]/.test(s)) return s.replace(/[〇零]/g, '0').replace(/[一壹]/g, '1').replace(/[二贰]/g, '2').replace(/[三叁]/g, '3').replace(/[四肆]/g, '4').replace(/[五伍]/g, '5').replace(/[六陆]/g, '6').replace(/[七柒]/g, '7').replace(/[八捌]/g, '8').replace(/[九玖]/g, '9');
+  const parts = s.split('十');
+  const left = parts[0] ? elemExecChineseNumber(parts[0]) : '1';
+  const right = parts[1] ? elemExecChineseNumber(parts[1]) : '0';
+  return String(Number(left || '1') * 10 + Number(right || '0'));
+}
+function elemExecNormalizeDate(raw) {
+  const text = String(raw || '').trim();
+  const nums = text.match(/\d+/g) || [];
+  if (nums.length >= 3) {
+    const pad = v => String(Number(v)).padStart(2, '0');
+    return nums[0] + '年' + pad(nums[1]) + '月' + pad(nums[2]) + '日';
+  }
+  const m = text.match(/([〇零一二三四五六七八九]{4})\s*年\s*([〇零一二三四五六七八九十]{1,3})\s*月\s*([〇零一二三四五六七八九十]{1,3})\s*日/);
+  if (!m) return '';
+  const year = m[1].replace(/[〇零]/g, '0').replace(/一/g, '1').replace(/二/g, '2').replace(/三/g, '3').replace(/四/g, '4').replace(/五/g, '5').replace(/六/g, '6').replace(/七/g, '7').replace(/八/g, '8').replace(/九/g, '9');
+  const pad = v => String(Number(v)).padStart(2, '0');
+  return year + '年' + pad(elemExecChineseNumber(m[2])) + '月' + pad(elemExecChineseNumber(m[3])) + '日';
+}
 /* 生效日期优先取明确表述；没有明确生效日期时，用判决/调解文书的作出或落款日期兜底。 */
 function elemExecEffectiveDate(text) {
   const source = String(text || '');
-  const token = '((?:19|20)\\d{2}\\s*(?:年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|[-\\/.]\\s*\\d{1,2}\\s*[-\\/.]\\s*\\d{1,2}))';
+  const token = ELEM_EXEC_DATE_TOKEN;
   const patterns = [
     new RegExp('(?:生效日期|生效时间|发生法律效力日期|法律文书生效日期)[^0-9]{0,8}' + token),
     new RegExp(token + '\\s*(?:起|之日)?\\s*(?:生效|发生法律效力)'),
@@ -5242,13 +5273,13 @@ function elemExecEffectiveDate(text) {
   ];
   for (const re of patterns) {
     const match = re.exec(source);
-    if (match && match[1]) return elemNormalizeDate(match[1]);
+    if (match && match[1]) return elemExecNormalizeDate(match[1]);
   }
   return '';
 }
 function elemExecDocumentDate(text) {
   const source = String(text || '');
-  const token = '((?:19|20)\\d{2}\\s*(?:年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|[-\\/.]\\s*\\d{1,2}\\s*[-\\/.]\\s*\\d{1,2}))';
+  const token = ELEM_EXEC_DATE_TOKEN;
   const patterns = [
     new RegExp('(?:判决日期|裁判日期|调解日期|文书日期|作出日期|落款日期)[^0-9]{0,8}' + token),
     new RegExp('(?:本院|法院)?\\s*于\\s*' + token + '\\s*作出(?:本案)?(?:判决|调解书|裁定书|裁判)'),
@@ -5256,10 +5287,10 @@ function elemExecDocumentDate(text) {
   ];
   for (const re of patterns) {
     const match = re.exec(source);
-    if (match && match[1]) return elemNormalizeDate(match[1]);
+    if (match && match[1]) return elemExecNormalizeDate(match[1]);
   }
   const all = Array.from(source.matchAll(new RegExp(token, 'g')));
-  return all.length ? elemNormalizeDate(all[all.length - 1][1]) : '';
+  return all.length ? elemExecNormalizeDate(all[all.length - 1][1]) : '';
 }
 const ELEM_EXEC_KEYWORD_MAP = [
   [/不予执行/, '不予执行仲裁裁决、调解书或公证债权文书'],
@@ -6449,7 +6480,7 @@ function elemExecBasisInfo(data) {
   const org = (text.match(/[\u4e00-\u9fa5]{2,20}?(?:人民法院|仲裁委员会|公证处|人民检察院)/) || [''])[0].trim();
   const date = elemExecEffectiveDate(text) || elemExecDocumentDate(text);
   const structuredNo = String((data && data.basisCaseNo) || '').trim();
-  const structuredCause = String((data && data.caseCause) || '').trim();
+  const structuredCause = elemExecSanitizeCause(data && data.caseCause, data && data.caseType);
   const factText = elemExecBasisFact(data);
   let main = factText;
   [caseNo, org, date].forEach(v => { if (v) main = main.split(v).join(' '); });
@@ -6874,8 +6905,8 @@ function fillLayoutContent(label, content, data, elements) {
         const e = String(ev || '').trim();
         const ctKey = elemNormKey(String(data.caseType || ''));
         const isEcho = !!(e && ctKey && elemNormKey(e) === ctKey)
-          || /^(强制执行|执行异议|执行复议|执行监督|执行担保|参与分配|确认优先购买权|暂时解除乘坐飞机、高铁限制措施|不予执行仲裁裁决、调解书或公证债权文书)$/.test(e);
-        const manualCause = String((data && data.caseCause) || '').trim();
+          || ELEM_EXEC_REQUEST_TYPES.test(e);
+        const manualCause = elemExecSanitizeCause(data && data.caseCause, data && data.caseType);
         if (manualCause) return manualCause;
         if (info.caseCause) return info.caseCause;
         if (e && !isEcho) return e;
