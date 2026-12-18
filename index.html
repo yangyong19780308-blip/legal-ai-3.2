@@ -621,6 +621,8 @@ body.stats-access-open{overflow:hidden}
       <div id="elemExecExtra" style="display:none">
         <label class="fld">案件案由（执行/申请类填写：被执行的案件是什么案由）</label>
         <input type="text" id="elemCaseCause" placeholder="如：民间借贷纠纷">
+        <label class="fld">执行依据作出机构（执行/申请类填写）</label>
+        <input type="text" id="elemBasisOrg" placeholder="如：涡阳县人民法院">
         <label class="fld">执行依据案号（执行/申请类填写）</label>
         <input type="text" id="elemBasisCaseNo" placeholder="如：（2025）皖1621民初1234号">
       </div>
@@ -1928,7 +1930,7 @@ function applyDraftModeLabels(mode) {
   }
   const b = $('btnElemGen');
   if (b) b.textContent = L.btn;
-  /* 执行/申请类独有的两个结构化字段（案件案由 / 执行依据案号）只在该文书类型下显示 */
+  /* 执行/申请类独有的结构化字段（案件案由 / 执行依据作出机构 / 执行依据案号）只在该文书类型下显示 */
   const execExtra = $('elemExecExtra');
   if (execExtra) execExtra.style.display = (fam === 'exec') ? '' : 'none';
   /* 案由提示：手选优先、留空由 AI 识别（按文书类型换措辞） */
@@ -1983,10 +1985,10 @@ async function draftAnalyze(force) {
       if (mode === 'complaint') {
         prompt += '{"caseType":"案由名称","plaintiff":{"type":"自然人/法人或其他组织","name":"","gender":"","birth":"","nation":"","idNo":"","addr":"","liveAddr":"","phone":"","workUnit":"","position":"","legalRep":"","legalRepPosition":"","creditCode":"","regAddr":"","orgType":"","ownership":""},"defendant":{"type":"自然人/法人或其他组织","name":"","gender":"","birth":"","nation":"","idNo":"","addr":"","liveAddr":"","phone":"","workUnit":"","position":"","legalRep":"","legalRepPosition":"","creditCode":"","regAddr":"","orgType":"","ownership":""},"claims":["诉讼请求1","诉讼请求2"],"evidence":["证据1（名称｜来源/形式｜证明目的）"],"factFields":{"与案由相关的要素标签":"内容"},"elements":{"官方要素表行标签":"该行应填内容"},"factReason":"","court":"受理法院，未知则空"}\n';
         prompt += '当事人说明：原告/被告是公司、机关、事业单位、合作社等单位的，type 填“法人或其他组织”，并尽量给出 legalRep（法定代表人/负责人）、creditCode（统一社会信用代码）、regAddr（注册地/登记地）、orgType（企业类型，如“有限责任公司”）、ownership（所有制性质）；个人则 type 填“自然人”，并给出工作单位（workUnit）、职务（position）。\n';
-    } else if (mode === 'exec') {   /* 执行/申请类：caseType 是"申请类型"，另有 caseCause（原审案由）、basisCaseNo（执行依据案号） */
+    } else if (mode === 'exec') {   /* 执行/申请类：caseType 是"申请类型"，另有案件案由、作出机构和执行依据案号 */
         prompt += '{"caseType":"执行/申请类型名称（如：强制执行/参与分配/执行异议等）","plaintiff":{"type":"自然人/法人或其他组织","name":"","gender":"","birth":"","nation":"","idNo":"","addr":"","liveAddr":"","phone":"","workUnit":"","position":"","legalRep":"","creditCode":""},"defendant":{"type":"自然人/法人或其他组织","name":"","gender":"","birth":"","nation":"","idNo":"","addr":"","liveAddr":"","phone":"","workUnit":"","position":"","legalRep":"","creditCode":""},"claims":["申请执行事项1（本金/利息/费用写明金额）","申请执行事项2"],"evidence":["随附材料或财产线索（名称｜形式｜证明目的）"],"factFields":{"与执行申请书相关的要素标签":"内容"},"elements":{"官方要素表行标签":"该行应填内容"},"factReason":"","court":"执行法院，未知则空"}\n';
         prompt += '说明：plaintiff 为申请执行人（原权利人），defendant 为被执行人；素材未提及的字段一律为空字符串或空数组，绝不编造。\n';
-        prompt += '另外请在同一个 JSON 里给出：caseCause（执行依据/原审案件的案由，如“民间借贷纠纷”；判断不出就空字符串）、basisCaseNo（执行依据案号，如“（2025）皖1621民初1234号”；没有就空字符串）。\n';
+        prompt += '另外请在同一个 JSON 里给出：caseCause（执行依据/原审案件的案由，如“民间借贷纠纷”；判断不出就空字符串）、basisOrg（执行依据作出机构，如“涡阳县人民法院”；没有就空字符串）、basisCaseNo（执行依据案号，如“（2025）皖1621民初1234号”；没有就空字符串）。\n';
         prompt += '特别注意：caseType 只填“执行/申请类型”（如强制执行）；官方要素表行「案 由」填的是执行依据（原审案件）的案由，「文书号」填执行依据案号，「执行依据作出机构」填作出裁判的法院/机构。\n';
       } else if (mode === 'answer') {
         prompt += '{"caseType":"案由（民事/行政/刑事自诉/国家赔偿，如：买卖合同纠纷、行政答辩状（通用））","plaintiff":{"type":"自然人/法人或其他组织","name":"原审原告/被答辩人","gender":"","birth":"","nation":"","idNo":"","addr":"","liveAddr":"","phone":"","legalRep":"","creditCode":""},"defendant":{"type":"自然人/法人或其他组织","name":"答辩人","gender":"","birth":"","nation":"","idNo":"","addr":"","liveAddr":"","phone":"","legalRep":"","creditCode":""},"claims":["答辩请求1","答辩请求2"],"evidence":["证据1（名称｜来源/形式｜证明目的）"],"factFields":{"与答辩状相关的要素标签":"内容"},"elements":{"官方要素表行标签":"该行应填内容（如“有☑ 异议内容：…”“无☑”）"},"factReason":"","court":"受理法院，未知则空"}\n';
@@ -2899,6 +2901,7 @@ function serializeExtraParties(plaintiffs, defendants) {
 
 function readElemForm() {
   const val = id => { const el = $(id); return el ? el.value.trim() : ''; };
+  const draftNow = (typeof currentDraft !== 'undefined' && currentDraft) ? currentDraft : null;
   const claims = val('elemClaims').split('\n').map(s => s.replace(/^\d+[.、）)]\s*/, '').trim()).filter(s => s);
   const evidence = val('elemEvidence').split('\n').map(s => s.replace(/^\d+[.、）)]\s*/, '').trim()).filter(s => s);
   const key = elemKeyOf(val('caseTypeSel'));
@@ -2938,10 +2941,30 @@ function readElemForm() {
     defendant: defendant,
     defendants: extras.filter(x => x.side === 'D').map(x => x.party)
   }, 'D');
+  const parsedElements = (typeof parseOfficialRowsText === 'function') ? parseOfficialRowsText(val('elemOfficialRows')) : null;
+  const autoExecFields = (draftNow && draftNow.autoExecFields) || null;
+  const fieldChanged = (current, old) => !!current && (!autoExecFields || current !== String(old || ''));
+  const autoElements = (draftNow && draftNow.autoOfficialRows && typeof parseOfficialRowsText === 'function')
+    ? parseOfficialRowsText(draftNow.autoOfficialRows) : null;
+  const rowByNorm = (obj, wanted) => {
+    if (!obj) return '';
+    const nw = elemNormKey(wanted);
+    for (const k in obj) {
+      if (elemNormKey(k) === nw) return String(obj[k] || '').trim();
+    }
+    return '';
+  };
+  const rowChanged = (label, currentElements) => {
+    const now = rowByNorm(currentElements, label);
+    if (!now) return false;
+    if (!autoElements) return true;
+    return elemNormKey(now) !== elemNormKey(rowByNorm(autoElements, label));
+  };
   return {
     caseType: caseType,
     key: key,
     caseCause: val('elemCaseCause'),        /* 执行/申请类：被执行的案件是什么案由 */
+    basisOrg: val('elemBasisOrg'),          /* 执行/申请类：执行依据作出机构 */
     basisCaseNo: val('elemBasisCaseNo'),    /* 执行/申请类：执行依据案号 */
     plaintiff: plaintiffs[0] || plaintiff,
     defendant: defendants[0] || defendant,
@@ -2950,7 +2973,17 @@ function readElemForm() {
     claims: claims,
     evidence: evidence,
     facts: facts,
-    elements: (typeof parseOfficialRowsText === 'function') ? parseOfficialRowsText(val('elemOfficialRows')) : null,
+    elements: parsedElements,
+    execManualInput: {
+      caseCause: fieldChanged(val('elemCaseCause'), autoExecFields && autoExecFields.caseCause),
+      basisOrg: fieldChanged(val('elemBasisOrg'), autoExecFields && autoExecFields.basisOrg),
+      basisCaseNo: fieldChanged(val('elemBasisCaseNo'), autoExecFields && autoExecFields.basisCaseNo)
+    },
+    execManualRows: {
+      cause: rowChanged('案 由', parsedElements),
+      org: rowChanged('执行依据作出机构', parsedElements),
+      caseNo: rowChanged('文书号', parsedElements)
+    },
     material: String((typeof currentDraft !== 'undefined' && currentDraft && currentDraft.material) || ''),
     mode: String((typeof currentDraft !== 'undefined' && currentDraft && currentDraft.mode) || 'complaint'),
     court: val('elemCourt'),
@@ -2989,7 +3022,15 @@ function fillElemForm(obj) {
   set('elemEvidence', evs);
   set('elemCourt', obj.court || '');
   set('elemCaseCause', obj.caseCause || '');      /* 执行/申请类：案件案由 */
+  set('elemBasisOrg', obj.basisOrg || '');        /* 执行/申请类：执行依据作出机构 */
   set('elemBasisCaseNo', obj.basisCaseNo || '');  /* 执行/申请类：执行依据案号 */
+  if (typeof currentDraft !== 'undefined' && currentDraft) {
+    currentDraft.autoExecFields = {
+      caseCause: obj.caseCause || '',
+      basisOrg: obj.basisOrg || '',
+      basisCaseNo: obj.basisCaseNo || ''
+    };
+  }
   const caseType = obj.caseType || '';
   if (caseType) {
     const sel = $('caseTypeSel');
@@ -3073,7 +3114,9 @@ function fillElemForm(obj) {
       if (audit && audit.missing && audit.missing.length) {
         missing.push('官方要素表未填 ' + audit.missing.length + ' 行');
       }
-      set('elemOfficialRows', officialRowsTextFromDoc(dataNow));
+      const autoRows = officialRowsTextFromDoc(dataNow);
+      set('elemOfficialRows', autoRows);
+      if (typeof currentDraft !== 'undefined' && currentDraft) currentDraft.autoOfficialRows = autoRows;
     } catch (err) { /* 保持表单可用即可 */ }
   }
   if (missing.length) {
@@ -3147,6 +3190,7 @@ async function runExtractFill() {
        否则「案 由」「文书号」两行没有取数来源（2026-10-11 用户反馈）。 */
     (fam === 'exec'
       ? '  "caseCause": "被执行的案件案由（如：民间借贷纠纷；判断不出就空字符串）",\n'
+        + '  "basisOrg": "执行依据作出机构（如：涡阳县人民法院；判断不出就空字符串）",\n'
         + '  "basisCaseNo": "执行依据案号（如：（2025）皖1621民初1234号；素材没有就空字符串）",\n'
       : '') +
     '  "plaintiff": { "name":"", "type":"自然人/法人或其他组织", "gender":"男/女", "birth":"", "nation":"", "idNo":"", "addr":"", "liveAddr":"", "phone":"", "legalRep":"单位时：法定代表人/负责人", "legalRepPosition":"单位时：法定代表人的职务（如局长、经理）", "creditCode":"单位时：统一社会信用代码", "orgType":"单位时：类型，如有限责任公司" },\n' +
@@ -5216,27 +5260,118 @@ const ELEM_EXEC_CAUSE_MAP = [
   [/行政处罚|行政处理决定|罚款/, '行政处罚'],
   [/行政强制|强制拆除|查封|扣押/, '行政强制执行']
 ];
-/* 执行依据案由先与67类官方案由全集精确匹配。判决书、调解书正文中的
-   “买卖合同纠纷一案”“案由：民间借贷纠纷”等都可以识别。 */
-function elemExecCauseFromText(text) {
-  const source = String(text || '').replace(/\s+/g, '');
-  const knownCauses = Object.keys((typeof OFFICIAL_TEMPLATES !== 'undefined' && OFFICIAL_TEMPLATES) || {})
-    .filter(name => /纠纷$/.test(name))
-    .sort((a, b) => b.length - a.length);
-  const known = knownCauses.find(name => source.indexOf(name) >= 0);
-  if (known) return known;
-  const explicit = source.match(/(?:案由|案件类型)[：:]([\u4e00-\u9fa5、]{2,30}纠纷)/);
-  if (explicit) return explicit[1];
-  const narrative = source.match(/([\u4e00-\u9fa5、]{2,30}纠纷)(?:一案|案件)/);
-  return narrative ? narrative[1] : '';
-}
 const ELEM_EXEC_REQUEST_TYPES = /^(强制执行|执行异议|执行复议|执行监督|执行担保|参与分配|确认优先购买权|暂时解除乘坐飞机、高铁限制措施|不予执行仲裁裁决、调解书或公证债权文书)$/;
+function elemExecKnownCauses() {
+  const tpl = (typeof OFFICIAL_TEMPLATES !== 'undefined' && OFFICIAL_TEMPLATES) || {};
+  return Object.keys(tpl)
+    .filter(name => !ELEM_EXEC_REQUEST_TYPES.test(String(name || '').trim()))
+    .sort((a, b) => b.length - a.length);
+}
 function elemExecSanitizeCause(value, caseType) {
-  const cause = String(value || '').trim();
+  let cause = String(value || '').trim()
+    .replace(/^(?:案由|案件类型)\s*[：:]\s*/, '')
+    .replace(/^[“”"'《》【】\[\]\s]+|[“”"'《》【】\[\]\s]+$/g, '')
+    .replace(/[，。；;、\s]+$/, '');
   if (!cause) return '';
+  const nCause = elemNormKey(cause);
+  const nRequestType = ELEM_EXEC_REQUEST_TYPES.test(cause)
+    || /^(?:申请)?(?:强制)?执行(?:案件|申请)?$/.test(nCause)
+    || /^(?:执行异议|执行复议|执行监督|执行担保|参与分配)(?:案件|申请)?$/.test(nCause);
+  if (nRequestType) return '';
+  const knownExact = elemExecKnownCauses().find(name => elemNormKey(name) === nCause);
+  if (knownExact) return knownExact;
   if (ELEM_EXEC_REQUEST_TYPES.test(cause)) return '';
   if (caseType && elemNormKey(cause) === elemNormKey(caseType) && ELEM_EXEC_REQUEST_TYPES.test(String(caseType || '').trim())) return '';
   return cause;
+}
+/* 执行依据案由与67类官方案由全集比对。优先找判决/调解正文中的明确记载：
+   “案由：民间借贷纠纷”或“买卖合同纠纷一案”。申请类型永远不能充当案由。 */
+function elemExecCauseFromText(text) {
+  const source = String(text || '').replace(/\s+/g, '');
+  if (!source) return '';
+  const explicit = source.match(/(?:案由|案件类型)[：:]([^，。；;]{2,30})/);
+  if (explicit) {
+    const hit = elemExecSanitizeCause(explicit[1]);
+    if (hit) return hit;
+  }
+  const known = elemExecKnownCauses();
+  const narrativeHits = [];
+  known.forEach(name => {
+    let at = source.indexOf(name + '一案');
+    if (at < 0) at = source.indexOf(name + '案件');
+    if (at >= 0) narrativeHits.push({ name: name, at: at });
+  });
+  narrativeHits.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
+  if (narrativeHits.length) return narrativeHits[0].name;
+  const allHits = [];
+  known.forEach(name => {
+    const at = source.indexOf(name);
+    if (at >= 0) allHits.push({ name: name, at: at });
+  });
+  allHits.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
+  return allHits.length ? allHits[0].name : '';
+}
+/* 判决书/调解书的案号和机构经常带 OCR 空格、换行或全角括号。先把这些排版噪声去掉，
+   再按“括号年份＋法院代字＋案件类型＋序号＋号”识别；文书号行不再依赖 AI 是否正确拆句。 */
+function elemExecCaseNoFromText(text) {
+  const source = String(text || '').replace(/[ \t\u3000\r\n]+/g, '');
+  if (!source) return '';
+  const re = /[（(〔\[](?:19|20)\d{2}[）)〕\]][^，。；;、（）()〔〕\[\]]{1,42}?号(?:之一|之二|之三|之四|之五|之六|之七|之八|之九)?/g;
+  const found = Array.from(source.matchAll(re));
+  if (!found.length) return '';
+  const labeled = found.find(item => /(?:执行依据案号|文书号|案号)[：:]$/.test(source.slice(Math.max(0, item.index - 16), item.index)));
+  if (labeled) return labeled[0];
+  const judgmentLike = found.find(item => /(?:民初|刑初|行初|民特|民再|民申|刑终|行终|民终|执异|行审|财保|诉前)/.test(item[0]));
+  return (judgmentLike || found[0])[0];
+}
+function elemExecCleanAuthority(value) {
+  return String(value || '')
+    .replace(/[ \t\u3000\r\n]+/g, '')
+    .replace(/^(?:执行依据|裁判文书|生效文书)?(?:作出机构|作出机关|制作机关)?(?:为|是|系|由)?[：:]?/, '')
+    .replace(/[，。；;：:、]+$/, '')
+    .trim();
+}
+function elemExecAuthorityFromText(text) {
+  const raw = String(text || '');
+  if (!raw.trim()) return '';
+  const suffix = '(?:人民法院|知识产权法院|互联网法院|海事法院|铁路运输法院|金融法院|劳动争议仲裁委员会|人事争议仲裁委员会|仲裁委员会|公证处|公证机构|人民检察院)';
+  const explicitRe = new RegExp('(?:执行依据作出机构|作出机构|作出机关|制作机关|审理法院|作出法院)\\s*[：:]\\s*([^\\n，。；;]{2,55}?' + suffix + ')');
+  const explicit = explicitRe.exec(raw);
+  if (explicit) {
+    const hit = elemExecCleanAuthority(explicit[1]);
+    if (hit && !/原告|被告|申请人|被执行人|判决书|调解书|裁定书/.test(hit)) return hit;
+  }
+  const candidates = [];
+  const scan = textValue => {
+    const compact = String(textValue || '').replace(/[ \t\u3000\r\n]+/g, '');
+    const re = new RegExp('(?:^|[：:，。；;（(])([\\u4e00-\\u9fa5]{2,40}?' + suffix + ')', 'g');
+    let m;
+    while ((m = re.exec(compact))) {
+      const hit = elemExecCleanAuthority(m[1]);
+      if (hit && hit.length <= 45 && !/原告|被告|申请人|被执行人|请求|认为|依法|审理|判决|调解|裁定/.test(hit)) {
+        candidates.push(hit);
+        break;
+      }
+    }
+  };
+  raw.split(/\r?\n/).forEach(line => { if (line.trim()) scan(line); });
+  if (!candidates.length) scan(raw.replace(/\r?\n/g, '，'));
+  return candidates[0] || '';
+}
+function elemExecSourceText(data) {
+  const d = data || {};
+  const facts = (d.facts || []).map(f => {
+    if (!f) return '';
+    return String(f.label || '') + ' ' + String(f.content || '');
+  });
+  const evidence = (d.evidence || []).map(e => typeof e === 'string' ? e : ((e && e.name) || ''));
+  return [
+    String(d.material || ''),
+    elemExecBasisFact(d),
+    facts.join(' '),
+    (d.claims || []).join(' '),
+    evidence.join(' ')
+  ].join('\n');
 }
 
 const ELEM_EXEC_DATE_TOKEN = '((?:19|20)\\d{2}\\s*(?:年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|[-\\/.]\\s*\\d{1,2}\\s*[-\\/.]\\s*\\d{1,2})|[〇零一二三四五六七八九]{4}\\s*年\\s*[〇零一二三四五六七八九十]{1,3}\\s*月\\s*[〇零一二三四五六七八九十]{1,3}\\s*日)';
@@ -6475,15 +6610,24 @@ function elemExecBasisFact(data) {
   return hit ? String(hit.content || '') : '';
 }
 function elemExecBasisInfo(data) {
-  const text = [elemExecBasisFact(data), String((data && data.material) || '')].join(' ');
-  const caseNo = (text.match(/[（(]\s*\d{4}\s*[）)][^\s，。；;、]{0,24}?号/) || [''])[0].trim();
-  const org = (text.match(/[\u4e00-\u9fa5]{2,20}?(?:人民法院|仲裁委员会|公证处|人民检察院)/) || [''])[0].trim();
+  const text = elemExecSourceText(data);
+  const extractedNo = elemExecCaseNoFromText(text);
+  const extractedOrg = elemExecAuthorityFromText(text);
+  const extractedCause = elemExecCauseFromText(text);
   const date = elemExecEffectiveDate(text) || elemExecDocumentDate(text);
   const structuredNo = String((data && data.basisCaseNo) || '').trim();
+  const structuredOrg = String((data && data.basisOrg) || '').trim();
   const structuredCause = elemExecSanitizeCause(data && data.caseCause, data && data.caseType);
+  const manual = (data && data.execManualInput) || {};
+  const manualRows = (data && data.execManualRows) || {};
+  const manualNo = (manual.basisCaseNo || manualRows.caseNo) ? structuredNo : '';
+  const manualOrg = (manual.basisOrg || manualRows.org) ? structuredOrg : '';
+  const manualCause = (manual.caseCause || manualRows.cause) ? structuredCause : '';
+  const caseNo = manualNo || extractedNo || structuredNo;
+  const org = manualOrg || extractedOrg || structuredOrg;
   const factText = elemExecBasisFact(data);
   let main = factText;
-  [caseNo, org, date].forEach(v => { if (v) main = main.split(v).join(' '); });
+  [structuredNo, extractedNo, structuredOrg, extractedOrg, date].forEach(v => { if (v) main = main.split(v).join(' '); });
   main = main.replace(/[（(]\s*\d{4}\s*[）)]\s*\d*\s*号/g, ' ')
     .replace(/(民事|刑事|行政|仲裁|公证)?(判决书|裁定书|调解书|裁决书|支付令|决定书)/g, ' ')
     /* 只清掉"独立出现"的生效字样（"2025年8月1日生效，判决：…"），
@@ -6497,10 +6641,11 @@ function elemExecBasisInfo(data) {
      否则"强制执行"会被当成案由猜成"行政强制执行"。只看生效文书 + 素材 + 请求 + 证据。 */
   const causePool = [text, (data && (data.claims || []).join(' ')) || '',
     (data && (data.evidence || []).map(e => (typeof e === 'string' ? e : (e && e.name) || '')).join(' ')) || ''].join(' ');
-  const causeGuess = structuredCause
-    || elemExecCauseFromText(text)
+  const causeGuess = manualCause
+    || extractedCause
+    || structuredCause
     || elemCauseKeywordGuess(causePool, ELEM_EXEC_CAUSE_MAP);
-  return { caseNo: structuredNo || caseNo, org, date, main, caseCause: causeGuess };
+  return { caseNo, org, date, main, caseCause: causeGuess };
 }
 
 /* 表态类行只在"素材里能确认"时才勾选：确认不了就留空，由当事人自己勾。
@@ -6906,17 +7051,20 @@ function fillLayoutContent(label, content, data, elements) {
         const ctKey = elemNormKey(String(data.caseType || ''));
         const isEcho = !!(e && ctKey && elemNormKey(e) === ctKey)
           || ELEM_EXEC_REQUEST_TYPES.test(e);
-        const manualCause = elemExecSanitizeCause(data && data.caseCause, data && data.caseType);
+        const manualInput = (data && data.execManualInput) || {};
+        const manualRows = (data && data.execManualRows) || {};
+        const manualCause = (manualInput.caseCause || manualRows.cause)
+          ? elemExecSanitizeCause(data && data.caseCause, data && data.caseType)
+          : '';
         if (manualCause) return manualCause;
         if (info.caseCause) return info.caseCause;
         if (e && !isEcho) return e;
         return '';
       }
-      if (ev) return ev;
-      if (kind === '文书号') return info.caseNo || '';
-      if (kind === '机构') return info.org || '';
+      if (kind === '文书号') return info.caseNo || ev || '';
+      if (kind === '机构') return info.org || ev || '';
       if (kind === '日期') return info.date ? String(t || '年 月 日').replace(/年\s*月\s*日/, info.date) : t;
-      if (kind === '主文') return info.main || '';
+      if (kind === '主文') return info.main || ev || '';
     }
   }
   if (n === '案由') {
